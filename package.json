@@ -1,0 +1,12 @@
+{
+  "name": "kpi-manager",
+  "version": "1.0.0",
+  "description": "KPI 管家 — 云端绩效管理系统",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
