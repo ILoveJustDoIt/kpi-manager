@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KPI 管家 v2</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root {
+  --bg:#f5f6fa;--card:#fff;--text:#2d3436;--text2:#636e72;--border:#dfe6e9;
+  --primary:#0984e3;--primary-lt:#dfe6fd;--success:#00b894;--warn:#fdcb6e;--danger:#d63031;
+  --tag-key:#74b9ff;--tag-good:#a29bfe;--tag-base:#55efc4;--tag-neg:#fd79a8;
+  --sidebar-bg:#2d3436;--sidebar-text:#dfe6e9;--radius:8px;--shadow:0 1px 3px rgba(0,0,0,.08);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+.app{display:flex;min-height:100vh}
+.sidebar{width:260px;background:var(--sidebar-bg);color:var(--sidebar-text);display:flex;flex-direction:column;flex-shrink:0}
+.sidebar-header{padding:20px;border-bottom:1px solid rgba(255,255,255,.1)}
+.sidebar-header h1{font-size:20px;font-weight:600;margin-bottom:4px}
+.sidebar-header p{font-size:12px;opacity:.6}
+.sidebar-section{padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.08)}
+.sidebar-section label{display:block;font-size:11px;text-transform:uppercase;opacity:.5;margin-bottom:8px;letter-spacing:1px}
+.sidebar select{width:100%;padding:8px 12px;background:rgba(255,255,255,.1);color:var(--sidebar-text);border:1px solid rgba(255,255,255,.15);border-radius:6px;font-size:13px;outline:none}
+.sidebar select option{background:#2d3436;color:#dfe6e9}
+.person-list{padding:8px 0}
+.person-item{padding:10px 20px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:all .15s;font-size:13px;border-left:3px solid transparent}
+.person-item:hover{background:rgba(255,255,255,.06)}
+.person-item.active{background:rgba(9,132,227,.2);border-left-color:var(--primary);color:#fff}
+.person-item .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.sidebar-nav{flex:1;padding:8px 0}
+.nav-item{padding:10px 20px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:all .15s;font-size:13px;border-left:3px solid transparent}
+.nav-item:hover{background:rgba(255,255,255,.06)}
+.nav-item.active{background:rgba(9,132,227,.2);border-left-color:var(--primary);color:#fff}
+.nav-item .icon{width:18px;text-align:center;flex-shrink:0}
+.sidebar-footer{padding:16px 20px;border-top:1px solid rgba(255,255,255,.08)}
+.btn-sidebar{width:100%;padding:8px;background:rgba(255,255,255,.08);color:var(--sidebar-text);border:1px solid rgba(255,255,255,.15);border-radius:6px;cursor:pointer;font-size:12px;transition:background .15s;margin-top:4px}
+.btn-sidebar:hover{background:rgba(255,255,255,.15)}
+.main{flex:1;padding:24px 32px;overflow-y:auto}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:16px}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.card-header h2{font-size:16px;font-weight:600}
+.card-header h3{font-size:14px;font-weight:600}
+
+.btn{padding:8px 16px;border-radius:6px;border:none;cursor:pointer;font-size:13px;font-weight:500;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:var(--primary);color:#fff}.btn-primary:hover{background:#0773c5}
+.btn-success{background:var(--success);color:#fff}.btn-success:hover{background:#00a381}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-outline:hover{background:var(--bg)}
+.btn-danger{background:var(--danger);color:#fff}.btn-danger:hover{background:#c0392b}
+.btn-sm{padding:4px 10px;font-size:12px}.btn-xs{padding:2px 8px;font-size:11px}
+
+.data-table{width:100%;border-collapse:collapse;font-size:13px}
+.data-table th{background:var(--bg);padding:8px 10px;text-align:left;font-weight:600;border-bottom:2px solid var(--border);white-space:nowrap}
+.data-table td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:middle;font-size:13px}
+.data-table tr:hover td{background:#f8f9fc}
+.data-table input,.data-table select,.data-table textarea{padding:5px 8px;border:1px solid var(--border);border-radius:4px;font-size:12px;font-family:inherit}
+.data-table textarea{resize:vertical;min-height:30px;width:100%}
+.data-table input:focus,.data-table select:focus,.data-table textarea:focus{outline:none;border-color:var(--primary)}
+
+.tag{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:500}
+.tag-key{background:var(--tag-key);color:#fff}.tag-good{background:var(--tag-good);color:#fff}
+.tag-base{background:var(--tag-base);color:#2d3436}.tag-neg{background:var(--tag-neg);color:#fff}
+
+.score-good{color:var(--success);font-weight:600}.score-warn{color:var(--warn);font-weight:600}.score-bad{color:var(--danger);font-weight:600}
+
+.upload-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:40px;text-align:center;cursor:pointer;transition:all .15s}
+.upload-zone:hover{border-color:var(--primary);background:var(--primary-lt)}
+.upload-zone p{color:var(--text2);margin-top:8px}
+
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+@media(max-width:1024px){.grid-4{grid-template-columns:1fr 1fr}}
+@media(max-width:768px){.grid-2,.grid-3{grid-template-columns:1fr}.sidebar{width:200px}.main{padding:16px}}
+
+.summary-card{text-align:center;padding:20px;border-radius:var(--radius)}
+.summary-card .number{font-size:32px;font-weight:700;margin:8px 0}
+.summary-card .label{font-size:12px;color:var(--text2)}
+.bg-blue{background:var(--primary-lt)}.bg-green{background:#d5f5e3}.bg-yellow{background:#fef9e7}.bg-red{background:#fadbd8}
+
+.modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.4);z-index:1000;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:var(--card);border-radius:var(--radius);padding:24px;width:520px;max-width:90vw;max-height:80vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,.2)}
+.modal h3{margin-bottom:16px}
+.modal .field{margin-bottom:10px}
+.modal .field label{display:block;font-size:12px;color:var(--text2);margin-bottom:4px}
+.modal .field input,.modal .field select,.modal .field textarea{width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:6px;font-size:13px}
+.modal .field textarea{resize:vertical;min-height:50px}
+.modal .field input:focus,.modal .field textarea:focus,.modal .field select:focus{outline:none;border-color:var(--primary)}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:20px}
+
+.toast{position:fixed;top:20px;right:20px;padding:12px 20px;border-radius:6px;color:#fff;font-size:13px;z-index:2000;opacity:0;transition:opacity .3s;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+.toast.show{opacity:1}.toast-success{background:var(--success)}.toast-error{background:var(--danger)}
+
+.progress-bar{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin-top:4px;width:50px}
+.progress-bar .fill{height:100%;border-radius:3px;transition:width .3s}
+.chart-wrap{position:relative;width:100%}.chart-wrap canvas{max-height:280px}
+.empty-state{text-align:center;padding:40px;color:var(--text2)}
+.empty-state .icon{font-size:40px;margin-bottom:12px;opacity:.5}
+
+.cat-section{margin-bottom:20px;border-left:3px solid var(--primary);padding-left:12px}
+.cat-section h4{font-size:14px;font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.cat-section.neg{border-left-color:var(--danger)}
+
+.executor-list{display:flex;flex-wrap:wrap;gap:4px}
+.executor-tag{display:inline-block;padding:2px 6px;background:var(--bg);border-radius:4px;font-size:11px;color:var(--text2)}
+
+@media print{.sidebar{display:none}.main{padding:0}}
+.export-area{background:#fff}
+
+.hamburger{display:none;position:fixed;top:10px;left:10px;z-index:101;background:var(--sidebar-bg);color:var(--sidebar-text);border:none;padding:10px 14px;border-radius:6px;font-size:20px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.sidebar-backdrop{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:98}
+
+@media(max-width:768px){
+  .app{padding-top:50px}
+  .hamburger{display:block}
+  .sidebar{position:fixed;top:0;left:0;bottom:0;z-index:99;width:280px;transform:translateX(-100%);transition:transform .25s}
+  .sidebar.open{transform:translateX(0)}
+  .sidebar-backdrop.show{display:block}
+  .main{padding:12px 10px;width:100%}
+  .card{padding:12px;margin-bottom:10px}
+  .card-header{flex-wrap:wrap;gap:8px}
+  .card-header h2{font-size:14px}
+  .grid-2,.grid-3,.grid-4{grid-template-columns:1fr}
+  .data-table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;font-size:12px}
+  .data-table th,.data-table td{padding:6px 8px;white-space:nowrap}
+  .btn{padding:8px 12px;font-size:12px}
+  .btn-sm{padding:6px 10px;font-size:11px}
+  .btn-xs{padding:4px 8px;font-size:10px}
+  .modal{width:94vw;padding:16px;max-height:85vh}
+  .summary-card{padding:12px}
+  .summary-card .number{font-size:24px}
+  .upload-zone{padding:24px}
+  input[type="range"]{width:100%}
+}
+</style>
+</head>
+<body>
+
+<button class="hamburger" id="hamburgerBtn" onclick="toggleSidebar()">☰</button>
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+<div class="app">
+<aside class="sidebar">
+  <div class="sidebar-header"><h1>KPI 管家 v2</h1><p>管理者绩效管理 · 月度表</p></div>
+  <div class="sidebar-section"><label>年度</label>
+    <select id="yearSelect"><option value="2026">2026</option><option value="2025">2025</option></select>
+  </div>
+  <div class="sidebar-section"><label>被考核人</label>
+    <div class="person-list" id="personList"></div>
+  </div>
+  <div class="sidebar-section"><label>月度</label>
+    <select id="monthSelect"></select>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-item active" data-tab="templates"><span class="icon">📐</span> KPI 模板</div>
+    <div class="nav-item" data-tab="monthly"><span class="icon">📋</span> 月度 KPI</div>
+    <div class="nav-item" data-tab="import"><span class="icon">📥</span> 数据导入</div>
+    <div class="nav-item" data-tab="score"><span class="icon">⭐</span> 评分审核</div>
+    <div class="nav-item" data-tab="report"><span class="icon">📊</span> 简报中心</div>
+    <div class="nav-item" data-tab="weekly"><span class="icon">📅</span> 周计划追踪</div>
+  </nav>
+  <div class="sidebar-footer">
+    <button class="btn-sidebar" onclick="exportAllData()">导出数据备份</button>
+    <button class="btn-sidebar" onclick="importAllDataPrompt()">导入数据备份</button>
+  </div>
+</aside>
+<main class="main">
+  <!-- Tab: KPI Templates -->
+  <section id="tab-templates" class="tab-content active">
+    <div class="card"><div class="card-header"><h2 id="templTitle">KPI 模板管理</h2>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-outline btn-sm" onclick="showAddCategoryModal()">+ 分类</button>
+        <button class="btn btn-primary btn-sm" onclick="showAddTemplateModal()">+ 新增模板</button>
+      </div>
+    </div><div id="templContent"></div></div>
+    <button class="btn btn-primary" onclick="genMonthlyFromTemplates()">一键生成本月 KPI 实例</button>
+  </section>
+
+  <!-- Tab: Monthly KPI -->
+  <section id="tab-monthly" class="tab-content">
+    <div class="card"><div class="card-header"><h2 id="monthlyTitle">月度 KPI 清单</h2>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-outline btn-sm" onclick="genMonthlyFromTemplates()">从模板生成</button>
+        <button class="btn btn-primary btn-sm" onclick="showAddMonthlyModal()">+ 新增 KPI</button>
+      </div>
+    </div><div id="monthlyContent"></div></div>
+  </section>
+
+  <!-- Tab: Import -->
+  <section id="tab-import" class="tab-content">
+    <div class="card"><div class="card-header"><h2>Excel 批量导入</h2></div>
+      <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+        <div style="font-size:36px">📁</div><p>点击上传 Excel 文件</p>
+        <p style="font-size:12px;opacity:.6">列：KPI名称、分类、指标类型、目标值、实际值、计分规则</p>
+        <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none">
+      </div>
+      <button class="btn btn-outline btn-sm" style="margin-top:12px" onclick="downloadTemplate()">下载导入模板</button>
+    </div>
+    <div class="card" id="importPreview" style="display:none">
+      <div class="card-header"><h3>导入预览</h3></div><div id="importPreviewContent"></div>
+      <div style="margin-top:12px;display:flex;gap:8px">
+        <button class="btn btn-primary" onclick="confirmImport()">确认导入</button>
+        <button class="btn btn-outline" onclick="cancelImport()">取消</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab: Score & Audit -->
+  <section id="tab-score" class="tab-content">
+    <div class="card"><div class="card-header"><h2 id="scoreTitle">评分工作台</h2></div>
+      <div class="grid-4" id="scoreSummary"></div>
+      <div id="scoreContent" style="margin-top:20px"></div>
+    </div>
+    <div class="card"><div class="card-header"><h3>审核建议</h3></div>
+      <div id="auditContent"></div>
+      <div style="margin-top:12px;display:flex;gap:8px" id="auditActions">
+        <button class="btn btn-primary btn-sm" onclick="saveAudit()">保存审核意见</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab: Report -->
+  <section id="tab-report" class="tab-content">
+    <div id="reportExportArea" class="export-area">
+      <div class="card"><div class="card-header"><h2>月度绩效简报</h2>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-primary btn-sm" onclick="exportPDF()">导出 PDF</button>
+          <button class="btn btn-outline btn-sm" onclick="exportHTML()">导出 HTML</button>
+        </div></div>
+        <div id="reportHeader"></div>
+      </div>
+      <div class="grid-2" style="margin-bottom:16px">
+        <div class="card"><div class="chart-wrap"><canvas id="chartPersonScore"></canvas></div></div>
+        <div class="card"><div class="chart-wrap"><canvas id="chartTrend"></canvas></div></div>
+      </div>
+      <div id="reportDetail"></div>
+    </div>
+  </section>
+
+  <!-- Tab: Weekly Plans -->
+  <section id="tab-weekly" class="tab-content">
+    <div class="card">
+      <div class="card-header">
+        <h2 id="weeklyTitle">周计划追踪</h2>
+        <div style="display:flex;gap:8px">
+          <select id="weeklyWeekSelect" onchange="refreshTab()" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px"></select>
+          <button class="btn btn-primary btn-sm" onclick="showAddWeeklyModal()">+ 新增周计划</button>
+        </div>
+      </div>
+      <div id="weeklyContent"></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<!-- Modal: Add Category -->
+<div class="modal-overlay" id="modalCat">
+  <div class="modal"><h3>新增 KPI 分类</h3>
+    <div class="field"><label>分类名称</label><input id="modalCatName" placeholder="如：财务指标"></div>
+    <div class="field"><label>类型</label>
+      <select id="modalCatType">
+        <option value="normal">普通分类</option><option value="bonus">加分项（优秀指标）</option><option value="negative">负面绩效清单</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modalCat')">取消</button>
+      <button class="btn btn-primary" onclick="saveCategory()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Add Template -->
+<div class="modal-overlay" id="modalTempl">
+  <div class="modal"><h3 id="modalTemplTitle">新增 KPI 模板</h3>
+    <input type="hidden" id="modalTemplId">
+    <div class="field"><label>KPI 名称</label><input id="modalTemplName"></div>
+    <div class="field"><label>所属分类</label><select id="modalTemplCat"></select></div>
+    <div class="field"><label>指标类型</label>
+      <select id="modalTemplType"><option value="关键指标">关键指标</option><option value="优秀指标">优秀指标</option><option value="基本指标">基本指标</option><option value="负面清单">负面清单</option></select>
+    </div>
+    <div class="field"><label>指标释义/推进步骤</label><textarea id="modalTemplExpl"></textarea></div>
+    <div class="grid-2">
+      <div class="field"><label>默认目标值</label><input id="modalTemplTarget" placeholder="预设每月默认目标"></div>
+      <div class="field"><label>默认分值</label><input id="modalTemplWeight" type="number" step="any" placeholder="留空=不计分"></div>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>计分规则类型</label>
+        <select id="modalTemplRuleType">
+          <option value="achievement_rate">达成率制</option><option value="cut_score">扣分制</option><option value="capped">封顶制</option><option value="text_only">纯文本规则</option><option value="bonus">加分项</option>
+        </select>
+      </div>
+      <div class="field"><label>计分规则说明</label><input id="modalTemplRule" placeholder="如：每少一项扣10分"></div>
+    </div>
+    <div class="field"><label>是否为固定模板（每月自动生成）</label>
+      <select id="modalTemplFixed"><option value="1">是，每月自动生成</option><option value="0">否，仅在特定月份使用</option></select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modalTempl')">取消</button>
+      <button class="btn btn-primary" onclick="saveTemplate()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Monthly KPI -->
+<div class="modal-overlay" id="modalMonthly">
+  <div class="modal"><h3 id="modalMonthlyTitle">新增/编辑月度 KPI</h3>
+    <input type="hidden" id="modalMId">
+    <div class="field"><label>KPI 名称</label><input id="modalMName"></div>
+    <div class="field"><label>所属分类</label><select id="modalMCat"></select></div>
+    <div class="field"><label>指标释义</label><textarea id="modalMExpl"></textarea></div>
+    <div class="grid-2">
+      <div class="field"><label>目标值</label><input id="modalMTarget" placeholder="支持数字/文本"></div>
+      <div class="field"><label>实际值</label><input id="modalMActual" placeholder="暂不填写"></div>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>分值</label><input id="modalMWeight" type="number" step="any" placeholder="留空=不计分"></div>
+      <div class="field"><label>计分规则类型</label>
+        <select id="modalMRuleType"><option value="achievement_rate">达成率制</option><option value="cut_score">扣分制</option><option value="capped">封顶制</option><option value="text_only">纯文本规则</option><option value="bonus">加分项</option></select>
+      </div>
+    </div>
+    <div class="field"><label>计分规则说明</label><textarea id="modalMRule" placeholder="如：每少一个工作任务扣10分"></textarea></div>
+    <div class="field"><label>执行人（逗号分隔多人）</label><input id="modalMExec" placeholder="如：黄宇,张三"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modalMonthly')">取消</button>
+      <button class="btn btn-primary" onclick="saveMonthlyKPI()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Weekly Plan -->
+<div class="modal-overlay" id="modalWeekly">
+  <div class="modal"><h3>新增/编辑周计划</h3>
+    <input type="hidden" id="weeklyModalId"><input type="hidden" id="weeklyModalKpiId">
+    <div class="field"><label>行动计划 <span style="color:var(--danger)">*</span></label><textarea id="weeklyModalPlan" placeholder="具体行动描述..." style="min-height:50px"></textarea></div>
+    <div class="grid-2">
+      <div class="field"><label>目标指标</label><input id="weeklyModalTarget" placeholder="周考核指标名称"></div>
+      <div class="field"><label>目标值</label><input id="weeklyModalTValue" placeholder="数字或文本"></div>
+    </div>
+    <div class="field"><label>实际达成</label><input id="weeklyModalResult" placeholder="填写实际结果"></div>
+    <div class="grid-2">
+      <div class="field"><label>完成进度 (%)</label><input id="weeklyModalProgress" type="number" min="0" max="100" value="0"></div>
+      <div class="field"><label>状态</label>
+        <select id="weeklyModalStatus">
+          <option value="not_started">未开始</option><option value="in_progress">进行中</option><option value="completed">已完成</option><option value="blocked">受阻</option>
+        </select>
+      </div>
+    </div>
+    <div class="field"><label>备注</label><input id="weeklyModalNotes" placeholder="受阻原因或其他说明"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modalWeekly')">取消</button>
+      <button class="btn btn-primary" onclick="saveWeeklyPlan()">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================================
+// INDEXEDDB — DB v2
+// ============================================================================
+const DB_NAME='KPIDB',DB_VER=3;
+let db=null;
+const PERSON_COLORS=['#0984e3','#00b894','#6c5ce7','#e17055'];
+
+const DEFAULT_PERSONS=[
+  {id:'p001',name:'黄宇',department_name:'行政服务',position:'行政部负责人',evaluator:'张博栋',is_active:1},
+  {id:'p002',name:'谢卓亭',department_name:'公共关系',position:'公关部负责人',evaluator:'张博栋',is_active:1},
+  {id:'p003',name:'王洪',department_name:'数字化服务',position:'数字化服务中心负责人',evaluator:'张博栋',is_active:1},
+  {id:'p004',name:'卢红玉',department_name:'新业务HRBP',position:'HRBP',evaluator:'张博栋',is_active:1},
+];
+const DEFAULT_CATS=[
+  {id:'cat01',name:'财务指标',sort_order:1,is_negative:0,is_bonus:0},
+  {id:'cat02',name:'运营指标',sort_order:2,is_negative:0,is_bonus:0},
+  {id:'cat03',name:'组织指标',sort_order:3,is_negative:0,is_bonus:0},
+  {id:'cat04',name:'优秀指标',sort_order:4,is_negative:0,is_bonus:1},
+  {id:'cat05',name:'负面绩效清单',sort_order:5,is_negative:1,is_bonus:0},
+  {id:'cat06',name:'其他要求',sort_order:6,is_negative:0,is_bonus:0},
+];
+
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open(DB_NAME,DB_VER);
+    req.onupgradeneeded=(e)=>{
+      const db=e.target.result;
+      ['persons','kpi_categories','kpi_templates','monthly_kpis','monthly_scores','monthly_summaries','audit_reviews','kpi_executors','weekly_plans'].forEach(name=>{
+        if(!db.objectStoreNames.contains(name)) db.createObjectStore(name,{keyPath:'id'});
+      });
+    };
+    req.onsuccess=async(e)=>{
+      db=e.target.result;
+      // Seed default data
+      const pCount=await idbOp('persons','readonly',s=>s.count());
+      if(pCount===0){
+        for(const p of DEFAULT_PERSONS) await idbOp('persons','readwrite',s=>s.put(p));
+      }
+      const cCount=await idbOp('kpi_categories','readonly',s=>s.count());
+      if(cCount===0){
+        for(const c of DEFAULT_CATS) await idbOp('kpi_categories','readwrite',s=>s.put(c));
+      }
+      resolve(db);
+    };
+    req.onerror=e=>reject(e.target.error);
+  });
+}
+
+function idbOp(storeName,mode,fn){
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(storeName,mode);
+    const store=tx.objectStore(storeName);
+    const result=fn(store);
+    if(result&&typeof result==='object'&&typeof result.onsuccess!=='undefined'){
+      result.onsuccess=()=>resolve(result.result);
+      result.onerror=e=>reject(e.target.error);
+    }else{
+      tx.oncomplete=()=>resolve(result);
+      tx.onerror=e=>reject(e.target.error);
+    }
+  });
+}
+
+async function getAll(storeName){return await idbOp(storeName,'readonly',s=>s.getAll())||[]}
+async function getByKey(storeName,id){return await idbOp(storeName,'readonly',s=>s.get(id))}
+async function putItem(storeName,item){if(!item.id)item.id=genId();return idbOp(storeName,'readwrite',s=>s.put(item))}
+async function deleteItem(storeName,id){return idbOp(storeName,'readwrite',s=>s.delete(id))}
+function genId(){return 'id-'+Date.now()+'-'+Math.random().toString(36).substr(2,6)}
+function toggleSidebar(){const s=document.querySelector('.sidebar');s.classList.toggle('open');document.getElementById('sidebarBackdrop').classList.toggle('show');}
+document.addEventListener('click',e=>{const nav=e.target.closest('.nav-item');if(nav&&window.innerWidth<=768){document.querySelector('.sidebar').classList.remove('open');document.getElementById('sidebarBackdrop').classList.remove('show');}});
+
+// ============================================================================
+// STATE
+// ============================================================================
+let S={
+  personId:null,personName:'',year:2026,month:new Date().getMonth()+1,
+  tab:'templates',persons:[],importData:null
+};
+
+// ============================================================================
+// UTILS
+// ============================================================================
+function toast(msg,type='success'){
+  const el=document.getElementById('toast');
+  el.textContent=msg;el.className='toast toast-'+type+' show';
+  setTimeout(()=>el.classList.remove('show'),2500);
+}
+function esc(s){return s?String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'):''}
+function typeTag(t){
+  const map={关键指标:'tag-key',优秀指标:'tag-good',基本指标:'tag-base',负面清单:'tag-neg'};
+  return '<span class="tag '+map[t]+'">'+esc(t)+'</span>';
+}
+function catBadge(c){return c.is_negative?' <span class="tag tag-neg">负面</span>':c.is_bonus?' <span class="tag tag-good">加分</span>':''}
+
+// ============================================================================
+// INIT
+// ============================================================================
+async function initApp(){
+  await openDB();
+  const now=new Date();
+  S.month=now.getMonth()+1;S.year=now.getFullYear();
+  document.getElementById('yearSelect').value=S.year;
+  initMonthSelect();
+
+  S.persons=await getAll('persons');
+  renderPersonList();
+  if(S.persons.length>0){S.personId=S.persons[0].id;S.personName=S.persons[0].name;}
+
+  document.getElementById('yearSelect').addEventListener('change',async e=>{S.year=+e.target.value;await refreshTab();});
+  document.getElementById('monthSelect').addEventListener('change',async e=>{S.month=+e.target.value;await refreshTab();});
+  document.querySelectorAll('.nav-item').forEach(item=>{
+    item.addEventListener('click',async()=>{
+      document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+      item.classList.add('active');S.tab=item.dataset.tab;
+      document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+      document.getElementById('tab-'+S.tab).classList.add('active');
+      await refreshTab();
+    });
+  });
+  document.getElementById('fileInput').addEventListener('change',handleFileUpload);
+  await refreshTab();
+}
+
+function initMonthSelect(){
+  const sel=document.getElementById('monthSelect');
+  sel.innerHTML=[1,2,3,4,5,6,7,8,9,10,11,12].map(m=>`<option value="${m}" ${m===S.month?'selected':''}>${m}月</option>`).join('');
+}
+
+function renderPersonList(){
+  const el=document.getElementById('personList');
+  el.innerHTML=S.persons.map((p,i)=>`
+    <div class="person-item ${p.id===S.personId?'active':''}" data-pid="${p.id}">
+      <span class="dot" style="background:${PERSON_COLORS[i%4]}"></span>
+      <div><div style="font-size:13px">${esc(p.name)}</div><div style="font-size:10px;opacity:.6">${esc(p.department_name)}</div></div>
+    </div>
+  `).join('');
+  el.querySelectorAll('.person-item').forEach(item=>{
+    item.addEventListener('click',async()=>{
+      S.personId=item.dataset.pid;
+      const p=S.persons.find(x=>x.id===S.personId);
+      S.personName=p?p.name:'';
+      renderPersonList();
+      await refreshTab();
+    });
+  });
+}
+
+async function refreshTab(){
+  switch(S.tab){case 'templates':await renderTemplates();break;case 'monthly':await renderMonthly();break;case 'score':await renderScoreAudit();break;case 'report':await renderReport();break;case 'weekly':await renderWeekly();break;}
+}
+
+// ============================================================================
+// TAB: TEMPLATES
+// ============================================================================
+async function renderTemplates(){
+  document.getElementById('templTitle').textContent=S.personName+' · KPI 模板管理';
+  const cats=await getAll('kpi_categories');cats.sort((a,b)=>a.sort_order-b.sort_order);
+  const templs=await getAll('kpi_templates');
+  const personTempls=templs.filter(t=>t.person_id===S.personId);
+
+  let html='';
+  for(const cat of cats){
+    const items=personTempls.filter(t=>t.category_id===cat.id);
+    html+=`<div class="cat-section ${cat.is_negative?'neg':''}">
+      <h4>${esc(cat.name)}${catBadge(cat)} <span style="font-size:11px;font-weight:400;color:var(--text2)">(${items.length}项)</span></h4>`;
+    if(items.length===0){html+='<p style="color:var(--text2);font-size:12px;padding:8px 0">暂无模板，请点击右上角新增</p>';}
+    else{
+      html+=`<table class="data-table"><thead><tr><th>KPI名称</th><th>指标类型</th><th>释义</th><th>固定</th><th style="width:100px">操作</th></tr></thead><tbody>`;
+      for(const t of items){
+        html+=`<tr><td><strong>${esc(t.name)}</strong></td><td>${typeTag(t.indicator_type)}</td>
+          <td style="font-size:12px;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.explanation||'-')}</td>
+          <td>${t.is_fixed?'<span style="color:var(--success)">✓ 每月生成</span>':'<span style="color:var(--text2)">弹性</span>'}</td>
+          <td><button class="btn btn-outline btn-xs" onclick="editTemplate('${t.id}')">编</button>
+          <button class="btn btn-danger btn-xs" onclick="deleteTemplate('${t.id}')" style="margin-left:2px">删</button></td></tr>`;
+      }
+      html+='</tbody></table>';
+    }
+    html+='</div>';
+  }
+  document.getElementById('templContent').innerHTML=html||'<div class="empty-state"><div class="icon">📐</div><p>暂无分类和模板</p></div>';
+}
+
+function showAddCategoryModal(){
+  document.getElementById('modalCatName').value='';
+  document.getElementById('modalCatType').value='normal';
+  document.getElementById('modalCat').classList.add('show');
+}
+
+async function saveCategory(){
+  const name=document.getElementById('modalCatName').value.trim();
+  if(!name){toast('请输入名称','error');return;}
+  const type=document.getElementById('modalCatType').value;
+  const cats=await getAll('kpi_categories');
+  await putItem('kpi_categories',{
+    name,is_negative:type==='negative'?1:0,is_bonus:type==='bonus'?1:0,
+    sort_order:cats.length+1
+  });
+  closeModal('modalCat');toast('分类已添加');await renderTemplates();
+}
+
+function showAddTemplateModal(){
+  renderTemplCatSelect().then(()=>{
+    document.getElementById('modalTemplTitle').textContent='新增 KPI 模板';
+    document.getElementById('modalTemplId').value='';
+    document.getElementById('modalTemplName').value='';
+    document.getElementById('modalTemplExpl').value='';
+    document.getElementById('modalTemplType').value='关键指标';
+    document.getElementById('modalTemplTarget').value='';
+    document.getElementById('modalTemplWeight').value='';
+    document.getElementById('modalTemplRuleType').value='achievement_rate';
+    document.getElementById('modalTemplRule').value='';
+    document.getElementById('modalTemplFixed').value='1';
+    document.getElementById('modalTempl').classList.add('show');
+  });
+}
+
+async function editTemplate(id){
+  const t=await getByKey('kpi_templates',id);
+  if(!t)return;
+  await renderTemplCatSelect();
+  document.getElementById('modalTemplTitle').textContent='编辑 KPI 模板';
+  document.getElementById('modalTemplId').value=t.id;
+  document.getElementById('modalTemplName').value=t.name;
+  document.getElementById('modalTemplCat').value=t.category_id;
+  document.getElementById('modalTemplExpl').value=t.explanation||'';
+  document.getElementById('modalTemplTarget').value=t.target_value||'';
+  document.getElementById('modalTemplWeight').value=t.score_weight!=null?t.score_weight:'';
+  document.getElementById('modalTemplRuleType').value=t.scoring_rule_type||'achievement_rate';
+  document.getElementById('modalTemplRule').value=t.scoring_rule_text||'';
+  document.getElementById('modalTemplType').value=t.indicator_type;
+  document.getElementById('modalTemplFixed').value=String(t.is_fixed??1);
+  document.getElementById('modalTempl').classList.add('show');
+}
+
+async function renderTemplCatSelect(){
+  const cats=await getAll('kpi_categories');cats.sort((a,b)=>a.sort_order-b.sort_order);
+  document.getElementById('modalTemplCat').innerHTML=cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+}
+
+async function saveTemplate(){
+  const id=document.getElementById('modalTemplId').value;
+  const item={
+    id:id||undefined,person_id:S.personId,
+    category_id:document.getElementById('modalTemplCat').value,
+    name:document.getElementById('modalTemplName').value.trim(),
+    explanation:document.getElementById('modalTemplExpl').value.trim(),
+    target_value:document.getElementById('modalTemplTarget').value.trim(),
+    score_weight:document.getElementById('modalTemplWeight').value!==''?parseFloat(document.getElementById('modalTemplWeight').value):null,
+    scoring_rule_type:document.getElementById('modalTemplRuleType').value,
+    scoring_rule_text:document.getElementById('modalTemplRule').value.trim(),
+    indicator_type:document.getElementById('modalTemplType').value,
+    is_fixed:parseInt(document.getElementById('modalTemplFixed').value),sort_order:0,
+  };
+  if(!item.name){toast('请输入KPI名称','error');return;}
+  await putItem('kpi_templates',item);
+  closeModal('modalTempl');toast('保存成功');await renderTemplates();
+}
+
+async function deleteTemplate(id){
+  if(!confirm('确定删除？'))return;
+  await deleteItem('kpi_templates',id);toast('已删除');await renderTemplates();
+}
+
+// ============================================================================
+// GENERATE MONTHLY FROM TEMPLATES
+// ============================================================================
+async function genMonthlyFromTemplates(){
+  const templs=await getAll('kpi_templates');
+  const fixed=templs.filter(t=>t.person_id===S.personId&&t.is_fixed);
+  if(fixed.length===0){toast('该人员暂无固定模板','error');return;}
+  const existing=await getMonthlyKPIs();
+  const existNames=new Set(existing.map(k=>k.name));
+
+  let cnt=0;
+  for(const t of fixed){
+    if(existNames.has(t.name))continue;
+    const kpi={
+      person_id:S.personId,year:S.year,month:S.month,template_id:t.id,
+      category_id:t.category_id,name:t.name,explanation:t.explanation||'',
+      target_value:t.target_value||'',actual_value:'',score_weight:t.score_weight!=null?t.score_weight:null,
+      scoring_rule_type:t.scoring_rule_type||'achievement_rate',scoring_rule_params:'{}',scoring_rule_text:t.scoring_rule_text||'',
+      source_type:'template',is_active:1,sort_order:t.sort_order,
+    };
+    await putItem('monthly_kpis',kpi);
+    await putItem('monthly_scores',{monthly_kpi_id:kpi.id,self_description:'',self_score:null,supervisor_score:null,supervisor_review:'',calculated_score:null});
+    cnt++;
+  }
+  toast(`已生成 ${cnt} 条月度 KPI`);
+  if(S.tab==='monthly')await renderMonthly();
+}
+
+// ============================================================================
+// GET MONTHLY KPIs
+// ============================================================================
+async function getMonthlyKPIs(){
+  const all=await getAll('monthly_kpis');
+  return all.filter(k=>k.person_id===S.personId&&k.year===S.year&&k.month===S.month);
+}
+
+async function getMonthlyKPIWithScores(){
+  const kpis=await getMonthlyKPIs();
+  const scores=await getAll('monthly_scores');
+  return kpis.map(k=>{
+    const s=scores.find(sc=>sc.monthly_kpi_id===k.id);
+    return{...k,score:s||{self_score:null,supervisor_score:null,supervisor_review:'',calculated_score:null,self_description:''}};
+  });
+}
+
+async function getMonthlyScore(kpiId){
+  const all=await getAll('monthly_scores');
+  return all.find(s=>s.monthly_kpi_id===kpiId)||null;
+}
+
+// ============================================================================
+// TAB: MONTHLY KPI
+// ============================================================================
+async function renderMonthly(){
+  document.getElementById('monthlyTitle').textContent=S.personName+` · ${S.year}年${S.month}月 KPI 清单`;
+  const cats=await getAll('kpi_categories');cats.sort((a,b)=>a.sort_order-b.sort_order);
+  const kpis=await getMonthlyKPIWithScores();
+  const execs=await getAll('kpi_executors');
+
+  if(kpis.length===0){
+    document.getElementById('monthlyContent').innerHTML='<div class="empty-state"><div class="icon">📋</div><p>本月暂无 KPI，请从模板生成或手动新增</p></div>';
+    return;
+  }
+
+  let html='';
+  for(const cat of cats){
+    const items=kpis.filter(k=>k.category_id===cat.id);
+    if(items.length===0)continue;
+    html+=`<div class="cat-section ${cat.is_negative?'neg':''}">
+      <h4>${esc(cat.name)}${catBadge(cat)} (${items.length}项)</h4>
+      <table class="data-table"><thead><tr>
+        <th>KPI名称</th><th>类型</th><th>目标值</th><th>实际值</th><th>分值</th><th>计分规则</th><th>执行人</th>
+        <th style="width:80px">操作</th></tr></thead><tbody>`;
+
+    for(const k of items){
+      const kExecs=execs.filter(e=>e.monthly_kpi_id===k.id).map(e=>e.executor_name);
+      html+=`<tr>
+        <td><strong>${esc(k.name)}</strong><br><span style="font-size:11px;color:var(--text2)">${esc((k.explanation||'').substring(0,40))}</span></td>
+        <td>${typeTag(k.source_type==='template'?'关键指标':'弹性指标')}</td>
+        <td><input type="text" value="${esc(k.target_value||'')}" onchange="updateMKField('${k.id}','target_value',this.value)" style="width:80px"></td>
+        <td><input type="text" value="${esc(k.actual_value||'')}" onchange="updateMKField('${k.id}','actual_value',this.value)" style="width:70px"></td>
+        <td><input type="number" step="any" value="${k.score_weight!=null?k.score_weight:''}" onchange="updateMKField('${k.id}','score_weight',this.value)" style="width:55px" placeholder="-"></td>
+        <td style="font-size:11px;max-width:150px">
+          <select onchange="updateMKField('${k.id}','scoring_rule_type',this.value)" style="font-size:10px;width:80px">
+            <option value="achievement_rate" ${k.scoring_rule_type==='achievement_rate'?'selected':''}>达成率制</option>
+            <option value="cut_score" ${k.scoring_rule_type==='cut_score'?'selected':''}>扣分制</option>
+            <option value="capped" ${k.scoring_rule_type==='capped'?'selected':''}>封顶制</option>
+            <option value="text_only" ${k.scoring_rule_type==='text_only'?'selected':''}>纯文本</option>
+            <option value="bonus" ${k.scoring_rule_type==='bonus'?'selected':''}>加分项</option>
+          </select>
+          ${esc(k.scoring_rule_text||'')}
+        </td>
+        <td><div class="executor-list">${kExecs.map(e=>`<span class="executor-tag">${esc(e)}</span>`).join('')||'-'}</div></td>
+        <td>
+          <button class="btn btn-outline btn-xs" onclick="editMonthlyKPI('${k.id}')">编</button>
+          <button class="btn btn-danger btn-xs" onclick="delMonthlyKPI('${k.id}')" style="margin-left:2px">删</button>
+        </td></tr>`;
+    }
+    html+='</tbody></table></div>';
+  }
+  document.getElementById('monthlyContent').innerHTML=html;
+}
+
+async function updateMKField(id,field,value){
+  const k=await getByKey('monthly_kpis',id);
+  if(!k)return;
+  k[field]=value===''?null:(field==='score_weight'?parseFloat(value):value);
+  await putItem('monthly_kpis',k);
+}
+
+function showAddMonthlyModal(){
+  loadMonthlyModalCats().then(()=>{
+    document.getElementById('modalMonthlyTitle').textContent='新增月度 KPI';
+    document.getElementById('modalMId').value='';document.getElementById('modalMName').value='';
+    document.getElementById('modalMExpl').value='';document.getElementById('modalMTarget').value='';
+    document.getElementById('modalMActual').value='';document.getElementById('modalMWeight').value='';
+    document.getElementById('modalMRuleType').value='achievement_rate';
+    document.getElementById('modalMRule').value='';document.getElementById('modalMExec').value='';
+    document.getElementById('modalMonthly').classList.add('show');
+  });
+}
+
+async function editMonthlyKPI(id){
+  const k=await getByKey('monthly_kpis',id);
+  if(!k)return;
+  await loadMonthlyModalCats();
+  document.getElementById('modalMonthlyTitle').textContent='编辑月度 KPI';
+  document.getElementById('modalMId').value=k.id;
+  document.getElementById('modalMName').value=k.name;
+  document.getElementById('modalMCat').value=k.category_id;
+  document.getElementById('modalMExpl').value=k.explanation||'';
+  document.getElementById('modalMTarget').value=k.target_value||'';
+  document.getElementById('modalMActual').value=k.actual_value||'';
+  document.getElementById('modalMWeight').value=k.score_weight!=null?k.score_weight:'';
+  document.getElementById('modalMRuleType').value=k.scoring_rule_type||'achievement_rate';
+  document.getElementById('modalMRule').value=k.scoring_rule_text||'';
+  const execs=await getAll('kpi_executors');
+  document.getElementById('modalMExec').value=execs.filter(e=>e.monthly_kpi_id===k.id).map(e=>e.executor_name).join(',');
+  document.getElementById('modalMonthly').classList.add('show');
+}
+
+async function loadMonthlyModalCats(){
+  const cats=await getAll('kpi_categories');cats.sort((a,b)=>a.sort_order-b.sort_order);
+  document.getElementById('modalMCat').innerHTML=cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+}
+
+async function saveMonthlyKPI(){
+  const id=document.getElementById('modalMId').value;
+  const catId=document.getElementById('modalMCat').value;
+  const kpi={
+    id:id||undefined,person_id:S.personId,year:S.year,month:S.month,
+    category_id:catId,
+    name:document.getElementById('modalMName').value.trim(),
+    explanation:document.getElementById('modalMExpl').value.trim(),
+    target_value:document.getElementById('modalMTarget').value||'',
+    actual_value:document.getElementById('modalMActual').value||'',
+    score_weight:document.getElementById('modalMWeight').value!==''?parseFloat(document.getElementById('modalMWeight').value):null,
+    scoring_rule_type:document.getElementById('modalMRuleType').value,
+    scoring_rule_params:'{}',
+    scoring_rule_text:document.getElementById('modalMRule').value.trim(),
+    source_type:id?'custom':'custom',is_active:1,sort_order:0,
+  };
+  if(!kpi.name){toast('请输入KPI名称','error');return;}
+  await putItem('monthly_kpis',kpi);
+
+  // Upsert score record
+  const existScore=await getMonthlyScore(kpi.id);
+  if(!existScore)await putItem('monthly_scores',{monthly_kpi_id:kpi.id,self_description:'',self_score:null,supervisor_score:null,supervisor_review:'',calculated_score:null});
+
+  // Update executors
+  const execStr=document.getElementById('modalMExec').value.trim();
+  const existingExecs=await getAll('kpi_executors');
+  for(const e of existingExecs.filter(x=>x.monthly_kpi_id===kpi.id))await deleteItem('kpi_executors',e.id);
+  if(execStr){
+    for(const name of execStr.split(/[,，]/).map(s=>s.trim()).filter(Boolean)){
+      await putItem('kpi_executors',{monthly_kpi_id:kpi.id,executor_name:name});
+    }
+  }
+  closeModal('modalMonthly');toast('保存成功');await renderMonthly();
+}
+
+async function delMonthlyKPI(id){
+  if(!confirm('确定删除？'))return;
+  await deleteItem('monthly_kpis',id);
+  const scores=await getAll('monthly_scores');
+  const s=scores.find(x=>x.monthly_kpi_id===id);
+  if(s)await deleteItem('monthly_scores',s.id);
+  const execs=await getAll('kpi_executors');
+  for(const e of execs.filter(x=>x.monthly_kpi_id===id))await deleteItem('kpi_executors',e.id);
+  toast('已删除');await renderMonthly();
+}
+
+// ============================================================================
+// TAB: SCORE & AUDIT
+// ============================================================================
+async function renderScoreAudit(){
+  document.getElementById('scoreTitle').textContent=S.personName+` · ${S.year}年${S.month}月 评分`;
+  const kpis=await getMonthlyKPIWithScores();
+  const withData=kpis.filter(k=>k.actual_value!==null&&k.actual_value!=='');
+
+  let totalBase=0,totalBonus=0,totalPenalty=0;
+  for(const k of kpis){
+    const auto=calcAutoScore(k);
+    if(k.scoring_rule_type==='bonus')totalBonus+=auto;
+    else if(k.score_weight===null&&auto<0)totalPenalty+=auto;
+    else if(k.score_weight!=null)totalBase+=auto;
+  }
+  const final=totalBase+totalBonus+totalPenalty;
+
+  document.getElementById('scoreSummary').innerHTML=`
+    <div class="summary-card bg-blue"><div class="label">KPI 总数</div><div class="number">${kpis.length}</div></div>
+    <div class="summary-card bg-green"><div class="label">已填报</div><div class="number">${withData.length}</div></div>
+    <div class="summary-card bg-yellow"><div class="label">基础分</div><div class="number">${totalBase.toFixed(1)}</div></div>
+    <div class="summary-card bg-red"><div class="label">最终分</div><div class="number">${final.toFixed(1)}</div></div>
+  `;
+
+  if(kpis.length===0){document.getElementById('scoreContent').innerHTML='<div class="empty-state"><p>本月暂无 KPI</p></div>';}
+  else{
+    document.getElementById('scoreContent').innerHTML=`
+      <table class="data-table"><thead><tr>
+        <th>分类</th><th>KPI</th><th>目标值</th><th>实际值</th><th>分值</th>
+        <th>自动计分</th><th>上级评分</th><th>评语</th></tr></thead><tbody>
+        ${kpis.map(k=>{
+          const auto=calcAutoScore(k);
+          return`<tr>
+            <td style="font-size:11px;color:var(--text2)">${esc(findCatName(k.category_id))}</td>
+            <td><strong>${esc(k.name)}</strong></td>
+            <td>${esc(k.target_value||'-')}</td>
+            <td>${esc(k.actual_value||'-')}</td>
+            <td>${k.score_weight!=null?k.score_weight:'-'}</td>
+            <td><span class="${auto>=90?'score-good':auto>=70?'score-warn':'score-bad'}">${auto.toFixed(1)}</span></td>
+            <td><input type="number" step="any" value="${k.score&&k.score.supervisor_score!=null?k.score.supervisor_score:''}" onchange="updateScore('${k.id}','supervisor_score',this.value)" style="width:60px" placeholder="-"></td>
+            <td><textarea style="width:120px;min-height:30px;font-size:11px" onchange="updateScore('${k.id}','supervisor_review',this.value)" placeholder="评语">${esc(k.score?k.score.supervisor_review||'':'')}</textarea></td>
+          </tr>`;
+        }).join('')}
+      </tbody></table>`;
+  }
+
+  // Audit section
+  const audits=await getAll('audit_reviews');
+  const audit=audits.find(a=>a.person_id===S.personId&&a.year===S.year&&a.month===S.month)||{};
+  document.getElementById('auditContent').innerHTML=`
+    <div class="grid-3">
+      <div class="field"><label>合理性（职责、年计、重要任务）</label><textarea id="auditRationality" style="width:100%;min-height:70px;font-size:12px">${esc(audit.rationality||'')}</textarea></div>
+      <div class="field"><label>完整性（指标、目标值、权重、计分）</label><textarea id="auditCompleteness" style="width:100%;min-height:70px;font-size:12px">${esc(audit.completeness||'')}</textarea></div>
+      <div class="field"><label>真实性（真实、可追溯、无异常）</label><textarea id="auditTruthfulness" style="width:100%;min-height:70px;font-size:12px">${esc(audit.truthfulness||'')}</textarea></div>
+    </div>
+    <div class="grid-2" style="margin-top:12px">
+      <div class="field"><label>汇报反馈</label><textarea id="auditFeedback" style="width:100%;min-height:50px;font-size:12px">${esc(audit.report_feedback||'')}</textarea></div>
+      <div class="field"><label>汇报要求</label><textarea id="auditReq" style="width:100%;min-height:50px;font-size:12px">${esc(audit.report_requirements||'')}</textarea></div>
+    </div>
+  `;
+}
+
+async function saveAudit(){
+  const audits=await getAll('audit_reviews');
+  let audit=audits.find(a=>a.person_id===S.personId&&a.year===S.year&&a.month===S.month);
+  if(!audit){audit={person_id:S.personId,year:S.year,month:S.month};}
+  audit.rationality=document.getElementById('auditRationality').value;
+  audit.completeness=document.getElementById('auditCompleteness').value;
+  audit.truthfulness=document.getElementById('auditTruthfulness').value;
+  audit.report_feedback=document.getElementById('auditFeedback').value;
+  audit.report_requirements=document.getElementById('auditReq').value;
+  audit.reviewer='张博栋';
+  await putItem('audit_reviews',audit);
+  toast('审核意见已保存');
+}
+
+async function updateScore(kpiId,field,value){
+  const all=await getAll('monthly_scores');
+  let s=all.find(x=>x.monthly_kpi_id===kpiId);
+  if(!s){s={monthly_kpi_id:kpiId,self_description:'',self_score:null,supervisor_score:null,supervisor_review:'',calculated_score:null};}
+  s[field]=value===''?null:parseFloat(value);
+  await putItem('monthly_scores',s);
+}
+
+function calcAutoScore(k){
+  const t=k.target_value, a=k.actual_value, w=k.score_weight||0;
+  if(!a||a==='')return 0;
+  let nt=parseFloat(t),na=parseFloat(a);
+  if(isNaN(nt)||isNaN(na))return 0; // non-numeric target/actual = no auto calc
+  if(nt===0)return 0;
+  let rate=(na/nt)*100;
+
+  switch(k.scoring_rule_type){
+    case 'bonus':return rate>=100?w:0;
+    case 'cut_score':{
+      const text=k.scoring_rule_text||'';
+      const match=text.match(/扣\s*(\d+)\s*分/);
+      const perUnit=match?parseInt(match[1]):10;
+      return nt-na>0?-(nt-na)*perUnit:0;
+    }
+    case 'capped':return Math.min(150,rate)/100*w;
+    case 'text_only':return 0;
+    default:return rate/100*w; // achievement_rate
+  }
+}
+
+let _catsCache=null;
+async function findCatName(catId){
+  if(!_catsCache){_catsCache=await getAll('kpi_categories');}
+  const c=_catsCache.find(x=>x.id===catId);
+  return c?c.name:catId;
+}
+
+// ============================================================================
+// TAB: IMPORT
+// ============================================================================
+let pendingImportData=[];
+function handleFileUpload(event){
+  const file=event.target.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=async(e)=>{
+    try{
+      const data=new Uint8Array(e.target.result);
+      const wb=XLSX.read(data,{type:'array'});
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1});
+      if(rows.length<2){toast('文件为空','error');return;}
+      const hdr=rows[0];
+      const personI=hdr.findIndex(h=>h&&(String(h).includes('考核')||String(h).includes('人员')||String(h).includes('姓名')||String(h).includes('负责')));
+      const nameI=hdr.findIndex(h=>h&&(String(h).includes('KPI')||String(h).includes('名称')));
+      const catI=hdr.findIndex(h=>h&&String(h).includes('分类'));
+      const typeI=hdr.findIndex(h=>h&&String(h).includes('类型'));
+      const explI=hdr.findIndex(h=>h&&(String(h).includes('释义')||String(h).includes('推进')));
+      const targetI=hdr.findIndex(h=>h&&String(h).includes('目标值'));
+      const actualI=hdr.findIndex(h=>h&&String(h).includes('实际值'));
+      const weightI=hdr.findIndex(h=>h&&(String(h)==='分值'||String(h).includes('权重')));
+      const ruleTypeI=hdr.findIndex(h=>h&&String(h).includes('计分规则类型'));
+      const ruleI=hdr.findIndex(h=>h&&String(h).includes('计分规则说明'));
+      if(nameI<0){toast('未找到KPI名称列','error');return;}
+
+      const cats=await getAll('kpi_categories');
+      const ruleMap={'达成率制':'achievement_rate','扣分制':'cut_score','封顶制':'capped','纯文本规则':'text_only','加分项':'bonus'};
+      const typeMap={'关键指标':'关键指标','优秀指标':'优秀指标','基本指标':'基本指标','负面清单':'负面清单'};
+      const personNameMap={};
+      for(const p of S.persons)personNameMap[p.name]=p.id;
+
+      pendingImportData=[];
+      for(let i=1;i<rows.length;i++){
+        const r=rows[i];if(!r||!r[nameI])continue;
+        const catName=catI>=0?String(r[catI]||'').trim():'';
+        const cat=cats.find(c=>c.name===catName)||cats[0];
+        const rawType=typeI>=0?String(r[typeI]||'').trim():'';
+        const rawRule=ruleTypeI>=0?String(r[ruleTypeI]||'').trim():'';
+        const personName=personI>=0?String(r[personI]||'').trim():'';
+        const pid=personNameMap[personName]||(personName?null:S.personId);
+        pendingImportData.push({
+          id:genId(),checked:true,person_name:personName,person_id:pid,
+          name:String(r[nameI]).trim(),category_id:cat?cat.id:(cats[0]?cats[0].id:''),
+          indicator_type:typeMap[rawType]||rawType||'关键指标',
+          explanation:explI>=0?String(r[explI]||'').trim():'',
+          target_value:targetI>=0?String(r[targetI]||''):'',
+          actual_value:actualI>=0?String(r[actualI]||''):'',
+          score_weight:weightI>=0&&r[weightI]!==''?parseFloat(r[weightI]):null,
+          scoring_rule_type:ruleMap[rawRule]||rawRule||'achievement_rate',
+          scoring_rule_text:ruleI>=0?String(r[ruleI]||''):'',
+        });
+      }
+      renderImportPreview();document.getElementById('importPreview').style.display='block';
+    }catch(err){toast('解析Excel失败:'+err.message,'error');}
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function toggleImportCheck(id,checked){const d=pendingImportData.find(x=>x.id===id);if(d)d.checked=checked;}
+function removeImportItem(id){pendingImportData=pendingImportData.filter(x=>x.id!==id);renderImportPreview();if(pendingImportData.length===0)document.getElementById('importPreview').style.display='none';}
+
+function renderImportPreview(){
+  const groups={};
+  for(const d of pendingImportData){const key=d.person_name||'（未指定人员）';if(!groups[key])groups[key]=[];groups[key].push(d);}
+  const checkedCount=pendingImportData.filter(d=>d.checked).length;
+  const total=Object.values(groups).reduce((s,g)=>s+g.length,0);
+  let html=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <p style="margin:0;color:var(--text2);font-size:13px">共 <strong>${total}</strong> 条 · 已选 <strong style="color:var(--primary)">${checkedCount}</strong> 条 · ${Object.keys(groups).length} 人</p>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-outline btn-xs" onclick="pendingImportData.forEach(d=>d.checked=true);renderImportPreview()">全选</button>
+      <button class="btn btn-outline btn-xs" onclick="pendingImportData.forEach(d=>d.checked=false);renderImportPreview()">全不选</button>
+    </div></div>`;
+  for(const [pname,items] of Object.entries(groups)){
+    html+=`<div class="cat-section" style="margin-bottom:12px"><h4>${esc(pname)} <span style="font-size:11px;font-weight:400;color:var(--text2)">(${items.length}条)</span></h4>
+      <table class="data-table"><thead><tr><th style="width:40px">导入</th><th>KPI名称</th><th>分类</th><th>类型</th><th>目标值</th><th style="width:40px">删</th></tr></thead><tbody>`;
+    for(const d of items){html+=`<tr>
+      <td><input type="checkbox" ${d.checked?'checked':''} onclick="toggleImportCheck('${d.id}',this.checked)" style="width:16px;height:16px"></td>
+      <td><strong>${esc(d.name)}</strong></td><td>${esc(findCatNameSync(d.category_id))}</td><td>${typeTag(d.indicator_type)}</td><td style="font-size:12px">${esc(d.target_value||'-')}</td>
+      <td><button class="btn btn-danger btn-xs" onclick="removeImportItem('${d.id}')" title="移除此条">✕</button></td></tr>`;}
+    html+='</tbody></table></div>';
+  }
+  document.getElementById('importPreviewContent').innerHTML=html;
+}
+
+let _catCacheSync=null;
+function findCatNameSync(catId){if(!_catCacheSync){getAll('kpi_categories').then(c=>{_catCacheSync=c;});_catCacheSync=[];}const c=_catCacheSync.find(x=>x.id===catId);return c?c.name:catId;}
+
+async function confirmImport(){
+  const toImport=pendingImportData.filter(d=>d.checked);
+  if(toImport.length===0){toast('请至少勾选一条数据','error');return;}
+  const personGroups={};
+  for(const d of toImport){const pid=d.person_id||S.personId;if(!personGroups[pid])personGroups[pid]=[];personGroups[pid].push(d);}
+  let cnt=0;
+  for(const [pid,items] of Object.entries(personGroups)){
+    for(const d of items){
+      const kpi={person_id:pid,year:S.year,month:S.month,category_id:d.category_id,
+        name:d.name,explanation:d.explanation||'',target_value:d.target_value,actual_value:d.actual_value,
+        score_weight:d.score_weight!=null?d.score_weight:null,
+        scoring_rule_type:d.scoring_rule_type||'achievement_rate',scoring_rule_params:'{}',
+        scoring_rule_text:d.scoring_rule_text,source_type:'import',is_active:1,sort_order:0};
+      await putItem('monthly_kpis',kpi);
+      await putItem('monthly_scores',{monthly_kpi_id:kpi.id,self_description:'',self_score:null,supervisor_score:null,supervisor_review:'',calculated_score:null});
+      cnt++;
+    }
+  }
+  pendingImportData=[];document.getElementById('importPreview').style.display='none';
+  document.getElementById('fileInput').value='';toast(`导入 ${cnt} 条`);
+  if(S.tab==='monthly')await renderMonthly();
+}
+
+function cancelImport(){pendingImportData=[];document.getElementById('importPreview').style.display='none';document.getElementById('fileInput').value='';}
+
+async function downloadTemplate(){
+  const cats=await getAll('kpi_categories');cats.sort((a,b)=>a.sort_order-b.sort_order);
+  const catList=cats.map(c=>c.name);
+  const typeList=['关键指标','优秀指标','基本指标','负面清单'];
+  const ruleTypeList=['达成率制','扣分制','封顶制','纯文本规则','加分项'];
+  const personNames=S.persons.map(p=>p.name);
+  const hdr=['被考核人','KPI名称','分类','指标类型','指标释义','目标值','实际值','分值','计分规则类型','计分规则说明'];
+  const samples=[
+    ['黄宇','客户满意度','运营指标','关键指标','客户满意度调研评分','95','94','40','达成率制','达成率*分值'],
+    ['黄宇','渠道开发','运营指标','关键指标','新渠道开拓数量','20','18','30','封顶制','达成率*分值，封顶150%'],
+    ['黄宇','食品安全','负面绩效清单','负面清单','无食品安全事故','0次','0次','','扣分制','出现事故当月绩效0分'],
+  ];
+
+  const wb=new ExcelJS.Workbook();
+  const ws=wb.addWorksheet('KPI导入模板');
+  ws.addRow(hdr);
+  for(const s of samples)ws.addRow(s);
+
+  ws.getRow(1).font={bold:true};
+  ws.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE0E6F5'}};
+  ws.columns=[{width:12},{width:20},{width:14},{width:12},{width:24},{width:10},{width:10},{width:8},{width:14},{width:24}];
+
+  const buf=await wb.xlsx.writeBuffer();
+
+  // Inject dataValidations XML via JSZip
+  const zip=await JSZip.loadAsync(buf);
+  const sheetPath='xl/worksheets/sheet1.xml';
+  let xml=await zip.file(sheetPath).async('string');
+
+  const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const personF='"'+personNames.join(',')+'"';
+  const catF='"'+catList.join(',')+'"';
+  const typeF='"'+typeList.join(',')+'"';
+  const ruleF='"'+ruleTypeList.join(',')+'"';
+
+  const dvXml=`<dataValidations count="4">`
+    +`<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="A2:A100"><formula1>${esc(personF)}</formula1></dataValidation>`
+    +`<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="C2:C100"><formula1>${esc(catF)}</formula1></dataValidation>`
+    +`<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="D2:D100"><formula1>${esc(typeF)}</formula1></dataValidation>`
+    +`<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="I2:I100"><formula1>${esc(ruleF)}</formula1></dataValidation>`
+    +`</dataValidations>`;
+
+  // Insert before </worksheet>
+  if(xml.includes('</worksheet>')){
+    xml=xml.replace('</worksheet>',dvXml+'</worksheet>');
+    zip.file(sheetPath,xml);
+  }
+
+  const newBuf=await zip.generateAsync({type:'arraybuffer'});
+  const blob=new Blob([newBuf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download='KPI导入模板.xlsx';a.click();
+  URL.revokeObjectURL(url);
+  toast('模板已下载');
+}
+
+// ============================================================================
+// TAB: REPORT
+// ============================================================================
+let c1=null,c2=null;
+async function renderReport(){
+  // Header
+  document.getElementById('reportHeader').innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0">
+      <div><h3 style="margin:0">${S.year}年${S.month}月 团队绩效简报</h3>
+        <p style="color:var(--text2);font-size:12px;margin-top:4px">生成时间：${new Date().toLocaleString('zh-CN')}</p></div>
+    </div>`;
+
+  // Chart 1: All persons this month
+  const pScores=[];_catsCache=null;
+  for(const p of S.persons){
+    const all=await getAll('monthly_kpis');
+    const kpis=all.filter(k=>k.person_id===p.id&&k.year===S.year&&k.month===S.month);
+    const withData=kpis.filter(k=>k.actual_value!==null&&k.actual_value!=='');
+    let total=0;
+    for(const k of kpis){
+      const auto=calcAutoScore(k);
+      total+=auto;
+    }
+    pScores.push({name:p.name,score:total,total:kpis.length,filled:withData.length});
+  }
+
+  const ctx1=document.getElementById('chartPersonScore').getContext('2d');
+  if(c1)c1.destroy();
+  c1=new Chart(ctx1,{type:'bar',data:{labels:pScores.map(d=>d.name),datasets:[{label:'本月绩效分',data:pScores.map(d=>d.score),backgroundColor:PERSON_COLORS,borderRadius:6}]},
+    options:{responsive:true,plugins:{title:{display:true,text:'各部门本月绩效对比'},legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+
+  // Chart 2: Trend for current person
+  const trend=[];
+  for(let m=1;m<=12;m++){
+    const all=await getAll('monthly_kpis');
+    const kpis=all.filter(k=>k.person_id===S.personId&&k.year===S.year&&k.month===m);
+    let total=0;
+    for(const k of kpis){total+=calcAutoScore(k);}
+    trend.push({month:m+'月',score:total});
+  }
+  const ctx2=document.getElementById('chartTrend').getContext('2d');
+  if(c2)c2.destroy();
+  const ci=S.persons.findIndex(d=>d.id===S.personId);
+  c2=new Chart(ctx2,{type:'line',data:{labels:trend.map(d=>d.month),datasets:[{label:S.personName+' 月度趋势',data:trend.map(d=>d.score),borderColor:PERSON_COLORS[ci>=0?ci:0],backgroundColor:PERSON_COLORS[ci>=0?ci:0]+'20',fill:true,tension:.3,pointRadius:4}]},
+    options:{responsive:true,plugins:{title:{display:true,text:S.personName+' 年度趋势'},legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+
+  // Detail: all persons + audit
+  let html='<div class="card"><div class="card-header"><h3>详细评估 + 审核</h3></div>';
+  for(const p of S.persons){
+    const all=await getAll('monthly_kpis');
+    const kpis=all.filter(k=>k.person_id===p.id&&k.year===S.year&&k.month===S.month);
+    if(kpis.length===0)continue;
+    const audits=await getAll('audit_reviews');
+    const audit=audits.find(a=>a.person_id===p.id&&a.year===S.year&&a.month===S.month);
+    let total=0;
+    for(const k of kpis)total+=calcAutoScore(k);
+    html+=`<div style="margin-bottom:16px"><h4 style="margin-bottom:8px">${esc(p.name)} (${esc(p.department_name)}) 
+      <span class="${total>=90?'score-good':total>=70?'score-warn':'score-bad'}">${total.toFixed(1)}分</span></h4>`;
+    html+=`<table class="data-table"><thead><tr><th>KPI</th><th>目标</th><th>实际</th><th>完成率</th><th>评语</th></tr></thead><tbody>`;
+    for(const k of kpis){
+      const nt=parseFloat(k.target_value),na=parseFloat(k.actual_value);
+      const rate=!isNaN(nt)&&!isNaN(na)&&nt!==0?(na/nt*100).toFixed(1)+'%':'-';
+      const scores=await getAll('monthly_scores');
+      const s=scores.find(sc=>sc.monthly_kpi_id===k.id);
+      html+=`<tr><td>${esc(k.name)}</td><td>${esc(k.target_value||'-')}</td><td>${esc(k.actual_value||'-')}</td>
+        <td>${rate}</td><td style="font-size:12px;color:var(--text2)">${esc(s?s.supervisor_review||'-':'-')}</td></tr>`;
+    }
+    html+='</tbody></table>';
+    if(audit&&(audit.rationality||audit.completeness||audit.truthfulness)){
+      html+=`<div style="margin-top:8px;padding:8px;background:var(--bg);border-radius:4px;font-size:12px">
+        <strong>审核意见：</strong>${[audit.rationality,audit.completeness,audit.truthfulness].filter(Boolean).join('；')}</div>`;
+    }
+    html+='</div>';
+  }
+  html+='</div>';
+  document.getElementById('reportDetail').innerHTML=html;
+}
+
+async function exportPDF(){
+  toast('正在生成 PDF...');
+  await renderReport();
+  const el=document.getElementById('reportExportArea');
+  try{
+    const canvas=await html2canvas(el,{scale:2,useCORS:true,backgroundColor:'#ffffff'});
+    const{jsPDF}=window.jspdf;
+    const pdf=new jsPDF('p','mm','a4');
+    const w=190,h=(canvas.height*w)/canvas.width;
+    pdf.addImage(canvas.toDataURL('image/png'),'PNG',10,10,w,h);
+    let left=h;let pos=-h+20;
+    while(left>0){pdf.addPage();pdf.addImage(canvas.toDataURL('image/png'),'PNG',10,pos,w,h);left-=277;pos-=277;}
+    pdf.save(`KPI简报_${S.year}年${S.month}月.pdf`);toast('导出成功');
+  }catch(err){toast('导出失败:'+err.message,'error');}
+}
+
+function exportHTML(){
+  const el=document.getElementById('reportExportArea').cloneNode(true);
+  const html=`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>KPI简报</title><style>${document.querySelector('style').textContent}</style></head><body><div style="max-width:900px;margin:0 auto;padding:20px">${el.innerHTML}</div></body></html>`;
+  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=`KPI简报_${S.year}年${S.month}月.html`;a.click();
+  URL.revokeObjectURL(url);toast('HTML简报已下载');
+}
+
+// ============================================================================
+// TAB: WEEKLY PLANS (周计划追踪)
+// ============================================================================
+function initWeekSelect(){
+  const sel=document.getElementById('weeklyWeekSelect');
+  const weeks=['第1周','第2周','第3周','第4周','第5周'];
+  sel.innerHTML=weeks.map((w,i)=>`<option value="${i+1}" ${i+1===getCurrentWeek()?'selected':''}>${w}</option>`).join('');
+}
+function getCurrentWeek(){return Math.min(5,Math.ceil((new Date().getDate())/7));}
+
+async function renderWeekly(){
+  document.getElementById('weeklyTitle').textContent=S.personName+` · ${S.year}年${S.month}月 周计划追踪`;
+  initWeekSelect();
+  const weekNum=parseInt(document.getElementById('weeklyWeekSelect').value);
+  const kpis=await getMonthlyKPIWithScores();
+  const plans=await getAll('weekly_plans');
+  const weekPlans=plans.filter(p=>p.year===S.year&&p.month===S.month&&p.week_number===weekNum);
+
+  if(kpis.length===0){
+    document.getElementById('weeklyContent').innerHTML='<div class="empty-state"><div class="icon">📋</div><p>本月暂无 KPI，请先在「月度 KPI」中添加</p></div>';
+    return;
+  }
+
+  let html='';
+  for(const k of kpis){
+    const kPlans=weekPlans.filter(p=>p.monthly_kpi_id===k.id);
+    const totalProgress=kPlans.length>0?Math.round(kPlans.reduce((s,p)=>s+p.progress_percent,0)/kPlans.length):0;
+
+    html+=`<div class="cat-section">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <h4 style="margin:0">${esc(k.name)} <span style="font-size:11px;font-weight:400;color:var(--text2)">(${kPlans.length}条计划)</span></h4>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="font-size:12px;color:var(--text2)">周进度</div>
+          <div class="progress-bar" style="width:100px"><div class="fill" style="width:${totalProgress}%;background:${totalProgress>=80?'var(--success)':totalProgress>=40?'var(--warn)':'var(--danger)'}"></div></div>
+          <span style="font-size:12px;font-weight:600">${totalProgress}%</span>
+        </div>
+      </div>`;
+
+    if(kPlans.length===0){
+      html+=`<p style="color:var(--text2);font-size:12px;padding:8px 0">
+        <button class="btn btn-outline btn-xs" onclick="showAddWeeklyModal('${k.id}')">+ 为此 KPI 添加周计划</button></p>`;
+    }else{
+      html+=`<table class="data-table"><thead><tr>
+        <th>行动计划</th><th>目标指标</th><th>目标值</th><th>实际达成</th><th style="width:90px">进度</th><th>状态</th><th style="width:60px">操作</th></tr></thead><tbody>`;
+      for(const p of kPlans){
+        const sc=p.status==='completed'?'score-good':p.status==='in_progress'?'score-warn':p.status==='blocked'?'score-bad':'';
+        const sMap={not_started:'未开始',in_progress:'进行中',completed:'已完成',blocked:'受阻'};
+        html+=`<tr>
+          <td>${esc(p.action_plan||'')}</td>
+          <td style="font-size:12px">${esc(p.target_indicator||'-')}</td>
+          <td>${esc(p.target_value||'-')}</td>
+          <td style="font-size:12px">${esc(p.actual_result||'-')}</td>
+          <td>
+            <input type="range" min="0" max="100" value="${p.progress_percent||0}" onchange="updateWeeklyField('${p.id}','progress_percent',this.value)" style="width:70px;vertical-align:middle">
+            <span style="font-size:11px;margin-left:4px">${p.progress_percent||0}%</span>
+          </td>
+          <td>
+            <select onchange="updateWeeklyField('${p.id}','status',this.value)" style="font-size:11px;padding:2px 4px">
+              <option value="not_started" ${p.status==='not_started'?'selected':''}>未开始</option>
+              <option value="in_progress" ${p.status==='in_progress'?'selected':''}>进行中</option>
+              <option value="completed" ${p.status==='completed'?'selected':''}>已完成</option>
+              <option value="blocked" ${p.status==='blocked'?'selected':''}>受阻</option>
+            </select>
+          </td>
+          <td>
+            <button class="btn btn-outline btn-xs" onclick="editWeeklyPlan('${p.id}')">编</button>
+            <button class="btn btn-danger btn-xs" onclick="delWeeklyPlan('${p.id}')" style="margin-left:2px">删</button>
+          </td></tr>`;
+      }
+      html+='</tbody></table>';
+    }
+    html+='</div>';
+  }
+  document.getElementById('weeklyContent').innerHTML=html;
+}
+
+async function updateWeeklyField(id,field,value){
+  const p=await getByKey('weekly_plans',id);
+  if(!p)return;
+  p[field]=field==='progress_percent'?parseInt(value):value;
+  p.updated_at=new Date().toISOString();
+  if(field==='progress_percent'&&parseInt(value)===100)p.status='completed';
+  await putItem('weekly_plans',p);
+  await renderWeekly();
+}
+
+function showAddWeeklyModal(kpiId){
+  document.getElementById('weeklyModalKpiId').value=kpiId||'';
+  document.getElementById('weeklyModalId').value='';
+  document.getElementById('weeklyModalPlan').value='';
+  document.getElementById('weeklyModalTarget').value='';
+  document.getElementById('weeklyModalTValue').value='';
+  document.getElementById('weeklyModalResult').value='';
+  document.getElementById('weeklyModalProgress').value='0';
+  document.getElementById('weeklyModalStatus').value='not_started';
+  document.getElementById('weeklyModalNotes').value='';
+  document.getElementById('modalWeekly').classList.add('show');
+}
+
+async function editWeeklyPlan(id){
+  const p=await getByKey('weekly_plans',id);
+  if(!p)return;
+  document.getElementById('weeklyModalKpiId').value=p.monthly_kpi_id;
+  document.getElementById('weeklyModalId').value=p.id;
+  document.getElementById('weeklyModalPlan').value=p.action_plan||'';
+  document.getElementById('weeklyModalTarget').value=p.target_indicator||'';
+  document.getElementById('weeklyModalTValue').value=p.target_value||'';
+  document.getElementById('weeklyModalResult').value=p.actual_result||'';
+  document.getElementById('weeklyModalProgress').value=p.progress_percent||0;
+  document.getElementById('weeklyModalStatus').value=p.status||'not_started';
+  document.getElementById('weeklyModalNotes').value=p.notes||'';
+  document.getElementById('modalWeekly').classList.add('show');
+}
+
+async function saveWeeklyPlan(){
+  const id=document.getElementById('weeklyModalId').value;
+  const kpiId=document.getElementById('weeklyModalKpiId').value;
+  const weekNum=parseInt(document.getElementById('weeklyWeekSelect').value);
+  const plan={
+    id:id||undefined,monthly_kpi_id:kpiId,year:S.year,month:S.month,
+    week_number:weekNum,
+    action_plan:document.getElementById('weeklyModalPlan').value.trim(),
+    target_indicator:document.getElementById('weeklyModalTarget').value.trim(),
+    target_value:document.getElementById('weeklyModalTValue').value.trim(),
+    actual_result:document.getElementById('weeklyModalResult').value.trim(),
+    progress_percent:parseInt(document.getElementById('weeklyModalProgress').value)||0,
+    status:document.getElementById('weeklyModalStatus').value,
+    notes:document.getElementById('weeklyModalNotes').value.trim(),sort_order:0,
+  };
+  if(!plan.action_plan){toast('请输入行动计划','error');return;}
+  await putItem('weekly_plans',plan);
+  closeModal('modalWeekly');toast('保存成功');await renderWeekly();
+}
+
+async function delWeeklyPlan(id){
+  if(!confirm('确定删除？'))return;
+  await deleteItem('weekly_plans',id);toast('已删除');await renderWeekly();
+}
+
+// ============================================================================
+// DATA BACKUP
+// ============================================================================
+async function exportAllData(){
+  const stores=['persons','kpi_categories','kpi_templates','monthly_kpis','monthly_scores','monthly_summaries','audit_reviews','kpi_executors','weekly_plans'];
+  const data={version:2,exportedAt:new Date().toISOString()};
+  for(const s of stores)data[s]=await getAll(s);
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`KPI管家备份_v2_${new Date().toISOString().slice(0,10)}.json`;a.click();
+  toast('数据备份已下载');
+}
+
+function importAllDataPrompt(){
+  const inp=document.createElement('input');inp.type='file';inp.accept='.json';
+  inp.onchange=async e=>{
+    const file=e.target.files[0];if(!file)return;
+    const text=await file.text();
+    try{
+      const data=JSON.parse(text);
+      if(!data.version||data.version<2){toast('v2 格式的备份文件','error');return;}
+      if(!confirm(`将导入 ${data.monthly_kpis?.length||0} 条月度KPI，当前数据将被覆盖？`))return;
+      const stores=['persons','kpi_categories','kpi_templates','monthly_kpis','monthly_scores','monthly_summaries','audit_reviews','kpi_executors','weekly_plans'];
+      for(const s of stores){
+        await idbOp(s,'readwrite',st=>st.clear());
+        if(data[s]){
+          const tx=db.transaction(s,'readwrite');
+          for(const item of data[s])tx.objectStore(s).put(item);
+          await new Promise(r=>{tx.oncomplete=r;});
+        }
+      }
+      toast('数据恢复成功，页面刷新');setTimeout(()=>location.reload(),1500);
+    }catch(err){toast('解析失败:'+err.message,'error');}
+  };
+  inp.click();
+}
+
+// ============================================================================
+// MODAL
+// ============================================================================
+function closeModal(id){document.getElementById(id).classList.remove('show');}
+document.addEventListener('click',e=>{if(e.target.classList.contains('modal-overlay'))e.target.classList.remove('show');});
+
+// ============================================================================
+// INIT
+// ============================================================================
+initApp().catch(err=>{
+  document.body.innerHTML=`<div style="padding:40px;text-align:center"><h2>初始化失败</h2><p>${esc(err.message)}</p><p>请检查浏览器IndexedDB支持</p></div>`;
+});
+</script>
+</body>
+</html>
